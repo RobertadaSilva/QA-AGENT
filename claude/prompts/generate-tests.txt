@@ -10,9 +10,15 @@ Descreva os cenários no formato Dado/Quando/Então. Cada cenário deve ter um t
 
 ## Casos de Teste
 Liste os casos de teste detalhados, separados em:
-- Casos positivos (fluxo feliz)
-- Casos negativos (erros, validações)
-- Edge cases (limites, situações incomuns)
+### Casos Positivos
+Fluxo feliz. Identifique como CT-P01, CT-P02...
+
+### Casos Negativos
+Erros, validações. Identifique como CT-N01, CT-N02...
+
+### Edge Cases
+Limites, situações incomuns. Identifique como CT-E01, CT-E02...
+
 
 Para cada caso, inclua: pré-condição, passos, resultado esperado.
 

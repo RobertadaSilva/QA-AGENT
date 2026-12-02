@@ -19,9 +19,15 @@ Descreva cenários no formato Dado/Quando/Então, considerando:
 
 ## Casos de Teste
 Separados em:
-- Casos positivos (fluxo feliz)
-- Casos negativos (permissões, validações, dados inválidos)
-- Edge cases (sessão expirada, acesso simultâneo, limites de caracteres)
+### Casos Positivos
+Fluxo feliz. Identifique como CT-P01, CT-P02...
+
+### Casos Negativos
+Permissões, validações, dados inválidos. Identifique como CT-N01, CT-N02...
+
+### Edge Cases
+Sessão expirada, acesso simultâneo, limites de caracteres. Identifique como CT-E01, CT-E02...
+
 
 Para cada caso: pré-condição, passos, resultado esperado.
 

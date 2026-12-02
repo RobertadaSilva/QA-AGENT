@@ -1,0 +1,7 @@
+REGRAS DE FORMATAÇÃO (obrigatórias):
+- NÃO use blocos de código (```) nem crases (`) em nenhuma parte do documento. Escreva tudo como texto normal, inclusive os cenários BDD e exemplos de dados.
+- Títulos de seções e subseções devem ser títulos markdown (## ou ###) SEM numeração e SEM marcador de lista antes. Exemplo correto: "### Casos Positivos". Exemplos errados: "- Casos positivos", "1. Casos positivos", "### 2.1 Casos positivos".
+- Dentro de "## Casos de Teste", use exatamente estas subseções, nesta ordem: "### Casos Positivos", "### Casos Negativos" e "### Edge Cases". Cada caso deve ficar abaixo da subseção a que pertence.
+- Identifique os casos SOMENTE com estes prefixos, numerados com dois dígitos: CT-P01, CT-P02... (positivos), CT-N01, CT-N02... (negativos) e CT-E01, CT-E02... (edge cases). NÃO use outros prefixos (como CET-NET, CT-NEG, CT-EDGE, TC-).
+- O título de cada caso fica em negrito, numa linha própria, sem marcador de lista antes. Exemplo: **CT-P01: Login com credenciais válidas**
+- Abaixo do título do caso, liste: **Pré-condição:**, **Passos:** (numerados) e **Resultado esperado:**.

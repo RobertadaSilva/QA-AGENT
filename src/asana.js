@@ -52,72 +52,145 @@ export async function getSubtasks(taskId) {
   return data.data || [];
 }
 
-function mdToAsanaHtml(md) {
-  const lines = md.split('\n');
-  let html = '';
-  let listType = null;
-  let tableHeaders = null;
+function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 
-  function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
-  function closeList() { if (listType) { html += `</${listType}>`; listType = null; } }
-  function fmt(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>'); }
+// Formatação inline: [link](url), **negrito**, *itálico*, ~~riscado~~
+function inline(s, rich) {
+  if (!rich) return esc(s);
+  return s.split(/(`[^`]+`)/).map(part => {
+    if (/^`[^`]+`$/.test(part)) return esc(part.slice(1, -1)); // crases viram texto normal
+    return esc(part)
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (_, t, u) => `<a href="${u.replace(/"/g, '&quot;')}">${t}</a>`)
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[^*\w])\*(?!\s)([^*]+?)\*(?!\w)/g, '$1<em>$2</em>')
+      .replace(/~~(.+?)~~/g, '<s>$1</s>');
+  }).join('');
+}
+
+export function mdToAsanaHtml(md, { rich = true } = {}) {
+  const lines = md.replace(/\r/g, '').split('\n');
+  let html = '';
+  const stack = []; // listas abertas: { type, indent }
+  let tableHeaders = null;
+  let pendingBlank = false;
+  let quote = null;
+  const fmt = s => inline(s, rich);
+
+  function closeLists(toIndent = -1) {
+    while (stack.length && stack[stack.length - 1].indent > toIndent) {
+      html += `</li></${stack.pop().type}>`;
+    }
+  }
+  function flushQuote() {
+    if (quote) { html += `<blockquote>${quote.join('\n')}</blockquote>`; quote = null; }
+  }
+  function listItem(type, indent, text) {
+    closeLists(indent);
+    const top = stack[stack.length - 1];
+    if (top && top.indent === indent) {
+      if (top.type === type) html += '</li>';
+      else { html += `</li></${stack.pop().type}>`; html += `<${type}>`; stack.push({ type, indent }); }
+    } else {
+      html += `<${type}>`;
+      stack.push({ type, indent });
+    }
+    html += `<li>${fmt(text)}`;
+  }
 
   for (const line of lines) {
     const t = line.trim();
-    if (/^\|.*\|$/.test(t)) {
-      if (/^\|[\s-:|]+\|$/.test(t)) continue;
-      const cells = t.split('|').filter(c => c.trim()).map(c => c.trim());
+    const indent = line.match(/^\s*/)[0].replace(/\t/g, '    ').length;
+
+    // Blocos de código ``` não são usados: as cercas são ignoradas e o conteúdo vira texto normal
+    if (/^```/.test(t)) continue;
+
+    // Citações >
+    if (/^>/.test(t)) {
+      closeLists();
+      const q = t.replace(/^>\s?/, '');
+      const item = q.match(/^(?:[-*]|\d+\.)\s+(.*)/);
+      (quote ||= []).push(item ? `• ${fmt(item[1])}` : fmt(q));
+      continue;
+    }
+    flushQuote();
+
+    if (t === '') { pendingBlank = true; tableHeaders = null; continue; }
+
+    const ul = t.match(/^[-*+]\s+(?:\[[ xX]\]\s+)?(.*)/);
+    const ol = t.match(/^\d+[.)]\s+(.*)/);
+    const isTable = /^\|.*\|$/.test(t);
+    const isHr = /^([━─\-*_])\1{2,}$/.test(t.replace(/\s/g, ''));
+
+    // Linha em branco encerra listas, a menos que a próxima linha continue a lista
+    if (pendingBlank) {
+      if (!(stack.length && (ul || ol || indent > 0) && !isHr)) { closeLists(); html += '\n'; }
+      pendingBlank = false;
+    }
+
+    if (isTable) {
+      if (/^\|[\s\-:|]+\|$/.test(t)) continue;
+      const cells = t.split('|').slice(1, -1).map(c => c.trim());
       if (!tableHeaders) {
         tableHeaders = cells;
-        closeList();
-        html += fmt(cells.join(' | ')) + '\n';
-        continue;
-      }
-      if (listType !== 'ul') { closeList(); html += '<ul>'; listType = 'ul'; }
-      html += `<li>${fmt(cells.join(' | '))}</li>`;
-    } else {
-      tableHeaders = null;
-      if (/^#{1,4} /.test(t)) {
-        closeList();
-        const level = Math.min(t.match(/^#+/)[0].length, 2);
-        const text = t.replace(/^#+\s*/, '');
-        html += `<h${level}>${fmt(text)}</h${level}>`;
-      } else if (/^[-*] /.test(t)) {
-        if (listType !== 'ul') { closeList(); html += '<ul>'; listType = 'ul'; }
-        html += `<li>${fmt(t.slice(2))}</li>`;
-      } else if (/^\d+\. /.test(t)) {
-        if (listType !== 'ol') { closeList(); html += '<ol>'; listType = 'ol'; }
-        html += `<li>${fmt(t.replace(/^\d+\. /, ''))}</li>`;
-      } else if (/^[━─-]{3,}$/.test(t)) {
-        closeList(); html += '<hr/>';
-      } else if (t === '') {
-        closeList(); html += '\n';
+        closeLists();
+        html += `<strong>${fmt(cells.join(' | '))}</strong>\n`;
       } else {
-        closeList(); html += fmt(t) + '\n';
+        listItem('ul', 0, cells.join(' | '));
       }
+      continue;
+    }
+    tableHeaders = null;
+
+    if (/^#{1,6}\s/.test(t)) {
+      closeLists();
+      const level = t.match(/^#+/)[0].length === 1 ? 1 : 2;
+      html += `<h${level}>${fmt(t.replace(/^#+\s*/, ''))}</h${level}>`;
+    } else if (isHr) {
+      closeLists(); html += '<hr/>';
+    } else if (ul) {
+      listItem('ul', indent, ul[1]);
+    } else if (ol) {
+      listItem('ol', indent, ol[1]);
+    } else if (stack.length && indent > 0) {
+      html += '\n' + fmt(t); // continuação do item de lista
+    } else {
+      closeLists(); html += fmt(t) + '\n';
     }
   }
-  closeList();
+  flushQuote();
+  closeLists();
   return `<body>${html}</body>`;
 }
 
-export async function createTask({ projectId, sectionId, name, notes }) {
-  let htmlNotes = mdToAsanaHtml(notes);
+function buildNotes(notes, opts) {
+  let htmlNotes = mdToAsanaHtml(notes, opts);
   const MAX = 60000;
   if (Buffer.byteLength(htmlNotes) > MAX) {
     const truncated = notes.slice(0, Math.floor(MAX * 0.7));
     const lastSection = truncated.lastIndexOf('\n## ');
     const cut = lastSection > 0 ? truncated.slice(0, lastSection) : truncated;
-    htmlNotes = mdToAsanaHtml(cut + '\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n⚠️ Documento truncado por limite do Asana.');
+    htmlNotes = mdToAsanaHtml(cut + '\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n⚠️ Documento truncado por limite do Asana.', opts);
   }
+  return htmlNotes;
+}
+
+async function postTask(data) {
   const res = await fetchWithRetry('https://app.asana.com/api/1.0/tasks', {
     method: 'POST',
     headers: { ...headers, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      data: { name, html_notes: htmlNotes, projects: [projectId], memberships: [{ project: projectId, section: sectionId }] }
-    })
+    body: JSON.stringify({ data })
   });
-  const data = await res.json();
+  return res.json();
+}
+
+export async function createTask({ projectId, sectionId, name, notes }) {
+  const base = { name, projects: [projectId], memberships: [{ project: projectId, section: sectionId }] };
+  let data = await postTask({ ...base, html_notes: buildNotes(notes) });
+  // Se o Asana rejeitar o HTML (ex.: formatação inline mal aninhada), reenvia sem formatação inline
+  if (data.errors && data.errors.some(e => /html|xml/i.test(e.message))) {
+    console.log('   ⚠️  Asana rejeitou o HTML formatado, reenviando com formatação simplificada...');
+    data = await postTask({ ...base, html_notes: buildNotes(notes, { rich: false }) });
+  }
   if (data.errors) throw new Error(data.errors.map(e => e.message).join('; '));
   return data.data;
 }

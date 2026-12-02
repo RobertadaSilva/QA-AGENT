@@ -2,7 +2,7 @@
 
 Agente de QA automatizado com duas funcionalidades principais:
 
-1. **Geração de cenários de teste** a partir de cards do Asana via IA (Kiro CLI)
+1. **Geração de cenários de teste** a partir de cards do Asana via IA (Claude Code)
 2. **Dashboard de métricas** com visão em tempo real do progresso de QA
 
 ## Requisitos
@@ -10,7 +10,7 @@ Agente de QA automatizado com duas funcionalidades principais:
 | Requisito | Versão | Instalação |
 |---|---|---|
 | **Node.js** | v18+ (ESM) | [nodejs.org](https://nodejs.org/) |
-| **Kiro CLI** | Última versão | [kiro.dev](https://kiro.dev) |
+| **Claude Code** | Última versão | [claude.com/claude-code](https://claude.com/claude-code) |
 | **Asana Token** | — | [Developer Console](https://app.asana.com/0/developer-console) |
 
 ## Instalação
@@ -35,7 +35,7 @@ npm run qa -- <TASK_ID>
 O que acontece:
 1. Busca a task e subtarefas no Asana
 2. Seleciona o prompt adequado (genérico ou específico do projeto)
-3. Gera cenários de teste via Kiro CLI
+3. Gera cenários de teste via Claude Code (`claude -p`)
 4. Classifica automaticamente o tamanho da demanda (micro/P/M/G/GG)
 5. Cria um card `[QA]` no projeto do Asana com a tag de tamanho
 
@@ -84,13 +84,13 @@ qa-agent/
 ├── src/
 │   ├── server.js              # Servidor HTTP do dashboard
 │   ├── runner.js              # Orquestrador de geração de testes
-│   ├── kiro.js                # Detecção e invocação do Kiro CLI
+│   ├── claude.js              # Detecção e invocação do Claude Code CLI
 │   ├── classify.js            # Classificação de tamanho de demanda
 │   ├── asana.js               # Integração com a API do Asana
 │   └── dashboard/
 │       ├── index.html         # Interface do dashboard
 │       └── data.js            # Busca, normalização, métricas e cycle time
-├── kiro/
+├── claude/
 │   └── prompts/
 │       ├── generate-tests.txt      # Prompt genérico
 │       ├── generate-tests-part2.txt # Continuação se incompleto
@@ -108,13 +108,14 @@ qa-agent/
 | `ASANA_TOKEN` | Sim | Token de acesso à API do Asana |
 | `QA_PROJECT_ID` | Não | ID do projeto de QA (padrão: Features de Lançamento) |
 | `QA_SECTION_ID` | Não | ID da seção "Em andamento" |
-| `KIRO_PATH` | Não | Caminho absoluto para o kiro-cli |
+| `CLAUDE_PATH` | Não | Caminho absoluto para o executável `claude` |
+| `CLAUDE_MODEL` | Não | Modelo a usar (ex: `opus`, `sonnet`); padrão do Claude Code se vazio |
 | `PORT` | Não | Porta do dashboard (padrão: 3000) |
 | `SINCE` | Não | Data de início dos dados (padrão: 2026-01-01) |
 
 ## Limitações
 
-- Kiro CLI requer WSL ou Linux (no Windows, o runner usa WSL automaticamente)
+- O Claude Code precisa estar autenticado (`claude` uma vez para login); no Windows, se não estiver no PATH, o runner tenta via WSL
 - A qualidade dos cenários depende do detalhamento da task no Asana
 - Tempo de ciclo pode ter imprecisões em cards sem histórico de atividade suficiente
 - Feriados precisam ser atualizados anualmente no código
