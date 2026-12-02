@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import fs from 'fs';
 import { getTask, getSubtasks, createTask, addTag } from './asana.js';
-import { detectKiro, callKiro } from './kiro.js';
+import { detectClaude, callClaude } from './claude.js';
 import { classifySize, SIZE_TAG_GIDS } from './classify.js';
 
 const taskIds = process.argv.slice(2);
@@ -12,7 +12,7 @@ if (!taskIds.length) {
 
 const QA_PROJECT = process.env.QA_PROJECT_ID || '1207335219525223';
 const QA_SECTION = process.env.QA_SECTION_ID || '1207335219525234';
-const kiro = detectKiro();
+const claude = detectClaude();
 
 function formatSubtasks(subtasks) {
   if (!subtasks.length) return '';
@@ -24,8 +24,10 @@ function formatSubtasks(subtasks) {
   return block;
 }
 
+const FORMAT_RULES = fs.readFileSync('claude/prompts/format-rules.txt', 'utf-8');
+
 function findProjectPrompt(task) {
-  const promptDir = 'kiro/prompts/projects';
+  const promptDir = 'claude/prompts/projects';
   if (!fs.existsSync(promptDir)) return null;
   const files = fs.readdirSync(promptDir);
   const name = task.name.toLowerCase();
@@ -54,22 +56,22 @@ async function run(taskId) {
   const taskContent = `${task.name}\n${task.notes}${formatSubtasks(subtasks)}`;
 
   const projectPrompt = findProjectPrompt(task);
-  const promptFile = projectPrompt || 'kiro/prompts/generate-tests.txt';
+  const promptFile = projectPrompt || 'claude/prompts/generate-tests.txt';
   const prompt = fs.readFileSync(promptFile, 'utf-8')
     .replace('{{task}}', taskContent)
-    .replace('{{context}}', '');
+    .replace('{{context}}', '') + '\n\n' + FORMAT_RULES;
 
   console.log('🤖 Gerando cenários e casos de teste...\n');
-  let output = callKiro(prompt, kiro);
+  let output = callClaude(prompt, claude);
 
   const hasRecommendations = /## Recomendações|Fluxos Distintos/i.test(output);
   if (!hasRecommendations && /## Cenários|## Casos/i.test(output)) {
     console.log('⚠️  Output incompleto. Gerando continuação...\n');
-    const part2Prompt = fs.readFileSync('kiro/prompts/generate-tests-part2.txt', 'utf-8')
+    const part2Prompt = fs.readFileSync('claude/prompts/generate-tests-part2.txt', 'utf-8')
       .replace('{{task}}', taskContent)
       .replace('{{context}}', '')
-      .replace('{{part1}}', output.slice(-2000));
-    output = output + '\n\n' + callKiro(part2Prompt, kiro);
+      .replace('{{part1}}', output.slice(-2000)) + '\n\n' + FORMAT_RULES;
+    output = output + '\n\n' + callClaude(part2Prompt, claude);
   }
 
   console.log('✅ Cenários gerados com sucesso\n');
@@ -81,7 +83,7 @@ async function run(taskId) {
     console.log('📏 Classificando tamanho da demanda...');
     const sizeField = task.custom_fields?.find(f => f.name === 'Tamanho (em tech)');
     const sizeFromTask = sizeField?.display_value?.toLowerCase() || null;
-    const size = (sizeFromTask && SIZE_TAG_GIDS[sizeFromTask]) ? sizeFromTask : classifySize(taskContent, kiro);
+    const size = (sizeFromTask && SIZE_TAG_GIDS[sizeFromTask]) ? sizeFromTask : classifySize(taskContent, claude);
     if (size && SIZE_TAG_GIDS[size]) {
       await addTag(newTask.gid, SIZE_TAG_GIDS[size]);
       console.log(`🏷️  Tamanho: ${size.toUpperCase()}${sizeFromTask ? ' (da task)' : ' (IA)'}`);

@@ -8,8 +8,8 @@ Aqui está o que já foi gerado (NÃO repita este conteúdo):
 
 Agora gere APENAS as seções que faltam:
 
-### Edge Cases (Limites e Situações Incomuns)
-Liste edge cases detalhados com: pré-condição, passos, resultado esperado.
+### Edge Cases
+Liste edge cases detalhados (identificados como CT-E01, CT-E02...) com: pré-condição, passos, resultado esperado.
 
 ## Recomendações de Fluxos Distintos
 Sugira fluxos alternativos e combinações que devem ser testados.

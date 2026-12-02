@@ -19,9 +19,15 @@ Descreva cenários no formato Dado/Quando/Então, considerando:
 
 ## Casos de Teste
 Separados em:
-- Casos positivos (fluxo feliz)
-- Casos negativos (erros, validações, falha de rede)
-- Edge cases (bateria baixa, interrupção por ligação, memória cheia)
+### Casos Positivos
+Fluxo feliz. Identifique como CT-P01, CT-P02...
+
+### Casos Negativos
+Erros, validações, falha de rede. Identifique como CT-N01, CT-N02...
+
+### Edge Cases
+Bateria baixa, interrupção por ligação, memória cheia. Identifique como CT-E01, CT-E02...
+
 
 Para cada caso: pré-condição, passos, resultado esperado.
 
